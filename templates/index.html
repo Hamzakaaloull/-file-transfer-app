@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>File Transfer App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        /* hide bottom-nav in desktop and show in mobile */
+        .bottom-nav {
+            display: none;
+            border-radius: 1rem 1rem 0 0;
+        }           
+        @media (max-width: 768px) {
+            .bottom-nav {
+                display: block;
+            }
+        }
+        /* Custom styles */
+        .mobile-tab {
+            display: none;
+        }
+        @media (max-width: 768px) {
+            .desktop-view {
+                display: none;
+            }
+            .mobile-tab.active {
+                display: block;
+            }
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+        .dark .custom-scrollbar::-webkit-scrollbar-track {
+            background: #374151;
+        }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #6b7280;
+        }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #9ca3af;
+        }
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        .dark .card-hover:hover {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.2);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 min-h-screen transition-colors duration-300">
+    <!-- Header -->
+    <header class="bg-white dark:bg-gray-800 shadow-sm sticky top-0 z-40 transition-colors duration-300">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex justify-between items-center">
+                <h1 class="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                    <i class="fas fa-file-import mr-2"></i>File Transfer
+                </h1>
+                <div class="flex items-center space-x-4">
+                    <!-- Dark/Light Mode Toggle -->
+                    <button id="theme-toggle" class="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
+                        <i class="fas fa-moon" id="theme-icon"></i>
+                    </button>
+                    <div id="connection-status" class="flex items-center">
+                        <div class="w-3 h-3 rounded-full bg-green-500 mr-2"></div>
+                        <span class="text-sm text-gray-600 dark:text-gray-300">Connected</span>
+                    </div>
+                    <div class="text-sm text-gray-500 dark:text-gray-400 hidden md:block">
+                        Last updated: <span id="last-updated">Just now</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content - Desktop View -->
+    <main class="desktop-view">
+        <div class="container mx-auto px-4 py-8">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Upload Section -->
+                <div class="lg:col-span-2">
+                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 card-hover transition-colors duration-300">
+                        <h2 class="text-xl font-semibold mb-6 text-gray-800 dark:text-gray-200 border-b dark:border-gray-700 pb-3">
+                            <i class="fas fa-upload mr-2 text-blue-500"></i>Upload Files
+                        </h2>
+                        
+                        <!-- Upload Type Selection -->
+                        <div class="mb-6">
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Upload Type</label>
+                            <div class="flex space-x-4">
+                                <button id="shared-upload-btn" class="upload-type-btn flex-1 bg-blue-500 hover:bg-blue-600 text-white py-3 px-4 rounded-lg font-medium transition-all shadow-md hover:shadow-lg">
+                                    <i class="fas fa-share-alt mr-2"></i>Shared Files
+                                </button>
+                                <button id="packet-upload-btn" class="upload-type-btn flex-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 py-3 px-4 rounded-lg font-medium transition-all shadow-md hover:shadow-lg">
+                                    <i class="fas fa-box mr-2"></i>Packet
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Packet Name Input -->
+                        <div id="packet-name-section" class="mb-6 hidden">
+                            <div class="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 border border-blue-200 dark:border-blue-800 transition-colors duration-300">
+                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Packet Name</label>
+                                <div class="flex space-x-3">
+                                    <input type="text" id="packet-name-input" class="flex-1 p-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white transition-colors duration-300" placeholder="Enter packet name">
+                                    <button id="create-packet-btn" class="bg-green-500 hover:bg-green-600 text-white py-3 px-6 rounded-lg font-medium transition-all shadow-md hover:shadow-lg">
+                                        <i class="fas fa-plus mr-1"></i> Create
+                                    </button>
+                                </div>
+                                <div class="mt-3 flex justify-between items-center">
+                                    <span class="text-sm text-gray-600 dark:text-gray-400">Or select existing packet:</span>
+                                    <button id="select-packet-btn" class="bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded-lg text-sm font-medium transition-all">
+                                        <i class="fas fa-folder-open mr-1"></i> Select Packet
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Current Packet Info -->
+                        <div id="current-packet-info" class="mb-6 hidden">
+                            <div class="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4 transition-colors duration-300">
+                                <div class="flex justify-between items-center">
+                                    <div class="flex items-center">
+                                        <i class="fas fa-check-circle text-green-500 mr-2"></i>
+                                        <span class="text-sm font-medium text-green-700 dark:text-green-400">Current Packet:</span>
+                                        <span id="current-packet-name" class="text-sm text-green-600 dark:text-green-300 ml-1 font-semibold"></span>
+                                    </div>
+                                    <button id="change-packet-btn" class="text-green-500 dark:text-green-400 hover:text-green-700 dark:hover:text-green-300 transition-colors">
+                                        <i class="fas fa-sync-alt"></i> Change
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Upload Area -->
+                        <div class="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl p-8 text-center bg-gray-50 dark:bg-gray-700/50 transition-all hover:border-blue-400 dark:hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20" id="drop-area">
+                            <i class="fas fa-cloud-upload-alt text-5xl text-gray-400 dark:text-gray-500 mb-4"></i>
+                            <p class="text-gray-600 dark:text-gray-400 text-lg mb-2">Drag & drop files here</p>
+                            <p class="text-gray-500 dark:text-gray-500 mb-6">or click the button below</p>
+                            <input type="file" id="file-input" class="hidden" multiple>
+                            <button id="select-files-btn" class="bg-blue-500 hover:bg-blue-600 text-white px-8 py-3 rounded-lg font-medium text-lg transition-all shadow-md hover:shadow-lg">
+                                <i class="fas fa-file-import mr-2"></i> Select Files
+                            </button>
+                        </div>
+
+                        <!-- Upload Progress -->
+                        <div id="upload-progress" class="mt-6 hidden">
+                            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 border dark:border-gray-700 transition-colors duration-300">
+                                <div class="flex justify-between mb-3">
+                                    <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Upload Progress</span>
+                                    <span class="text-sm font-medium text-blue-600 dark:text-blue-400" id="progress-percent">0%</span>
+                                </div>
+                                <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3">
+                                    <div id="progress-bar" class="bg-blue-600 h-3 rounded-full transition-all duration-300" style="width: 0%"></div>
+                                </div>
+                            </div>
+                            
+                            <div id="file-list" class="mt-4 space-y-3"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Files & Packets Section -->
+                <div class="space-y-8">
+                    <!-- Shared Files -->
+                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 card-hover transition-colors duration-300">
+                        <div class="flex justify-between items-center mb-6">
+                            <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-200">
+                                <i class="fas fa-file mr-2 text-blue-500"></i>Shared Files
+                            </h2>
+                            <div class="flex space-x-2">
+                                <button id="refresh-files-btn" class="bg-blue-500 hover:bg-blue-600 text-white p-2 rounded-lg transition-all shadow-md hover:shadow-lg">
+                                    <i class="fas fa-sync-alt"></i>
+                                </button>
+                                <button id="clear-shared-btn" class="bg-red-500 hover:bg-red-600 text-white p-2 rounded-lg transition-all shadow-md hover:shadow-lg">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="shared-files-container" class="space-y-3 max-h-80 overflow-y-auto custom-scrollbar">
+                            <div class="text-center py-8 text-gray-400 dark:text-gray-500">
+                                <i class="fas fa-folder-open text-4xl mb-3"></i>
+                                <p class="text-gray-500 dark:text-gray-400">No shared files yet</p>
+                                <p class="text-sm text-gray-400 dark:text-gray-500 mt-1">Upload files to see them here</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Packets -->
+                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 card-hover transition-colors duration-300">
+                        <div class="flex justify-between items-center mb-6">
+                            <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-200">
+                                <i class="fas fa-box mr-2 text-green-500"></i>Packets
+                            </h2>
+                            <button id="clear-all-packets-btn" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-md hover:shadow-lg">
+                                <i class="fas fa-trash mr-1"></i> Clear All
+                            </button>
+                        </div>
+
+                        <div id="packets-container" class="space-y-4">
+                            <div class="text-center py-8 text-gray-400 dark:text-gray-500">
+                                <i class="fas fa-boxes text-4xl mb-3"></i>
+                                <p class="text-gray-500 dark:text-gray-400">No packets created yet</p>
+                                <p class="text-sm text-gray-400 dark:text-gray-500 mt-1">Create a packet to organize your files</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Main Content - Mobile View -->
+    <main class="mobile-view">
+        <div class="container mx-auto px-4 py-4 pb-20"> <!-- Added padding-bottom for bottom nav -->
+            <!-- Upload Tab -->
+            <div id="upload-tab" class="mobile-tab active">
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-4 mb-4 transition-colors duration-300">
+                    <h2 class="text-lg font-semibold mb-4 text-gray-800 dark:text-gray-200">Upload Type</h2>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button id="shared-upload-btn-mobile" class="upload-type-btn bg-blue-500 text-white py-3 px-4 rounded-lg font-medium transition-all active:scale-95">
+                            <i class="fas fa-share-alt mr-2"></i>Shared
+                        </button>
+                        <button id="packet-upload-btn-mobile" class="upload-type-btn bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 py-3 px-4 rounded-lg font-medium transition-all active:scale-95">
+                            <i class="fas fa-box mr-2"></i>Packet
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Packet Name Input -->
+                <div id="packet-name-section-mobile" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-4 mb-4 hidden transition-colors duration-300">
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Packet Name</label>
+                    <input type="text" id="packet-name-input-mobile" class="w-full p-3 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white transition-colors duration-300" placeholder="Enter packet name">
+                    <div class="mt-2 flex space-x-2">
+                        <button id="create-packet-btn-mobile" class="flex-1 bg-green-500 text-white py-2 px-4 rounded-lg font-medium transition-all active:scale-95">
+                            <i class="fas fa-plus mr-1"></i> Create
+                        </button>
+                        <button id="select-packet-btn-mobile" class="flex-1 bg-blue-500 text-white py-2 px-4 rounded-lg font-medium transition-all active:scale-95">
+                            <i class="fas fa-folder-open mr-1"></i> Select
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Current Packet Info -->
+                <div id="current-packet-info-mobile" class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3 mb-4 hidden transition-colors duration-300">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <span class="text-sm font-medium text-blue-700 dark:text-blue-400">Current Packet:</span>
+                            <span id="current-packet-name-mobile" class="text-sm text-blue-600 dark:text-blue-300 ml-1"></span>
+                        </div>
+                        <button id="change-packet-btn-mobile" class="text-blue-500 dark:text-blue-400 text-sm">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Upload Area -->
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-4 mb-4 transition-colors duration-300">
+                    <div class="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center bg-gray-50 dark:bg-gray-700/50 transition-colors duration-300" id="drop-area-mobile">
+                        <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 dark:text-gray-500 mb-4"></i>
+                        <p class="text-gray-500 dark:text-gray-400 mb-2">Drag & drop files here</p>
+                        <p class="text-gray-400 dark:text-gray-500 text-sm mb-4">or</p>
+                        <input type="file" id="file-input-mobile" class="hidden" multiple>
+                        <button id="select-files-btn-mobile" class="bg-blue-500 text-white px-6 py-3 rounded-lg font-medium transition-all active:scale-95">
+                            <i class="fas fa-file-import mr-2"></i> Select Files
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Upload Progress -->
+                <div id="upload-progress-mobile" class="hidden">
+                    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 mb-4 transition-colors duration-300">
+                        <div class="flex justify-between mb-2">
+                            <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Upload Progress</span>
+                            <span class="text-sm font-medium text-blue-600 dark:text-blue-400" id="progress-percent-mobile">0%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                            <div id="progress-bar-mobile" class="bg-blue-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    <div id="file-list-mobile" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <!-- Files Tab -->
+            <div id="files-tab" class="mobile-tab">
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-4 mb-4 transition-colors duration-300">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-lg font-semibold text-gray-800 dark:text-gray-200">
+                            <i class="fas fa-file mr-2"></i>Shared Files
+                        </h2>
+                        <div class="flex space-x-2">
+                            <button id="refresh-files-btn-mobile" class="bg-blue-500 text-white p-2 rounded-lg transition-all active:scale-95">
+                                <i class="fas fa-sync-alt"></i>
+                            </button>
+                            <button id="clear-shared-btn-mobile" class="bg-red-500 text-white p-2 rounded-lg transition-all active:scale-95">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="shared-files-container-mobile" class="space-y-3 max-h-96 overflow-y-auto custom-scrollbar">
+                        <div class="text-center py-8 text-gray-400 dark:text-gray-500">
+                            <i class="fas fa-folder-open text-3xl mb-2"></i>
+                            <p class="dark:text-gray-400">No shared files yet</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Packets Tab -->
+            <div id="packets-tab" class="mobile-tab">
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-4 mb-4 transition-colors duration-300">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-lg font-semibold text-gray-800 dark:text-gray-200">
+                            <i class="fas fa-box mr-2"></i>Packets
+                        </h2>
+                        <button id="clear-all-packets-btn-mobile" class="bg-red-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all active:scale-95">
+                            <i class="fas fa-trash mr-1"></i> Clear All
+                        </button>
+                    </div>
+
+                    <div id="packets-container-mobile" class="space-y-3">
+                        <div class="text-center py-8 text-gray-400 dark:text-gray-500">
+                            <i class="fas fa-boxes text-3xl mb-2"></i>
+                            <p class="dark:text-gray-400">No packets created yet</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Navigation - Mobile Only -->
+        <nav id="bottom-nav" class="bottom-nav fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 z-50 transition-colors duration-300">
+            <div class="flex">
+                <button class="nav-btn flex-1 py-3 text-center transition-all active:bg-gray-100 dark:active:bg-gray-700 text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20" data-tab="upload-tab">
+                    <i class="fas fa-upload text-lg mb-1"></i>
+                    <div class="text-xs">Upload</div>
+                </button>
+                <button class="nav-btn flex-1 py-3 text-center transition-all active:bg-gray-100 dark:active:bg-gray-700 text-gray-600 dark:text-gray-400" data-tab="files-tab">
+                    <i class="fas fa-file text-lg mb-1"></i>
+                    <div class="text-xs">Files</div>
+                </button>
+                <button class="nav-btn flex-1 py-3 text-center transition-all active:bg-gray-100 dark:active:bg-gray-700 text-gray-600 dark:text-gray-400" data-tab="packets-tab">
+                    <i class="fas fa-box text-lg mb-1"></i>
+                    <div class="text-xs">Packets</div>
+                </button>
+            </div>
+        </nav>
+    </main>
+
+    <!-- Packet Selection Modal -->
+    <div id="packet-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+        <div class="bg-white dark:bg-gray-800 rounded-xl p-6 mx-4 w-full max-w-md transition-colors duration-300">
+            <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">Select Packet</h3>
+            <div id="packet-list" class="max-h-60 overflow-y-auto custom-scrollbar space-y-2 mb-6">
+                <!-- Packets will be listed here -->
+            </div>
+            <div class="flex space-x-3">
+                <button id="cancel-packet-btn" class="flex-1 bg-gray-300 dark:bg-gray-700 text-gray-700 dark:text-gray-300 py-3 rounded-lg font-medium transition-all hover:bg-gray-400 dark:hover:bg-gray-600">Cancel</button>
+                <button id="confirm-packet-btn" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white py-3 rounded-lg font-medium transition-all">Select</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="delete-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+        <div class="bg-white dark:bg-gray-800 rounded-xl p-6 mx-4 w-full max-w-md transition-colors duration-300">
+            <div class="text-center mb-4">
+                <i class="fas fa-exclamation-triangle text-4xl text-yellow-500 mb-3"></i>
+                <h3 id="delete-title" class="text-xl font-semibold text-gray-800 dark:text-gray-200 mb-2">Confirm Deletion</h3>
+                <p id="delete-message" class="text-gray-600 dark:text-gray-400">Are you sure you want to delete this item?</p>
+            </div>
+            <div class="flex space-x-3">
+                <button id="cancel-delete-btn" class="flex-1 bg-gray-300 dark:bg-gray-700 text-gray-700 dark:text-gray-300 py-3 rounded-lg font-medium transition-all hover:bg-gray-400 dark:hover:bg-gray-600">Cancel</button>
+                <button id="confirm-delete-btn" class="flex-1 bg-red-500 hover:bg-red-600 text-white py-3 rounded-lg font-medium transition-all">
+                    <i class="fas fa-trash mr-1"></i> Delete
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alert Toast -->
+    <div id="alert-toast" class="fixed top-4 right-4 bg-white dark:bg-gray-800 rounded-lg shadow-lg p-4 transform -translate-y-16 transition-transform duration-300 z-50 hidden max-w-sm border dark:border-gray-700 transition-colors duration-300">
+        <div class="flex items-start">
+            <i id="alert-icon" class="fas fa-info-circle text-lg mr-3 mt-0.5"></i>
+            <div class="flex-1">
+                <p id="alert-message" class="text-sm font-medium dark:text-gray-200"></p>
+            </div>
+            <button id="close-alert-btn" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 ml-2 transition-colors">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/firstuse.js') }}"></script>
+</body>
+</html>
