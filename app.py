@@ -4,6 +4,8 @@ import time
 import shutil
 from flask import Flask, render_template, request, jsonify, send_file, send_from_directory
 from datetime import datetime
+import zipfile
+import io
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'your_secret_key_here'
@@ -119,18 +121,24 @@ def download_packet(packet_name):
     
     packet = active_packets[packet_name]
     
-    # Create a zip file
-    import zipfile
-    zip_path = os.path.join(app.config['SHARED_PACKETS'], f'{packet_name}.zip')
+    # Simulate processing time for large files
+    time.sleep(2)  # Simulate 2 seconds of processing
     
-    with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zip_file:
+    # Create a zip file in memory for better performance
+    zip_buffer = io.BytesIO()
+    
+    with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
         for file_info in packet['files']:
             file_path = os.path.join(packet['folder'], file_info['id'])
-            zip_file.write(file_path, file_info['name'])
+            if os.path.exists(file_path):
+                # Use the original filename in the zip
+                zip_file.write(file_path, file_info['name'])
+    
+    zip_buffer.seek(0)
     
     # Send the zip file
     response = send_file(
-        zip_path,
+        zip_buffer,
         as_attachment=True,
         download_name=f'{packet_name}.zip',
         mimetype='application/zip'

@@ -12,8 +12,7 @@
     </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
-        /* hide bottom-nav in desktop and show in mobile */
-        .bottom-nav {
+          .bottom-nav {
             display: none;
             border-radius: 1rem 1rem 0 0;
         }           
@@ -65,6 +64,23 @@
         }
         .dark .card-hover:hover {
             box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.2);
+        }
+        .loading-dots:after {
+            content: '';
+            animation: dots 1.5s steps(5, end) infinite;
+        }
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60% { content: '...'; }
+            80%, 100% { content: ''; }
+        }
+        .pulse-ani {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
         }
     </style>
 </head>
@@ -353,7 +369,7 @@
         </div>
 
         <!-- Bottom Navigation - Mobile Only -->
-        <nav id="bottom-nav" class="bottom-nav fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 z-50 transition-colors duration-300">
+        <nav class="bottom-nav fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 z-50 transition-colors duration-300">
             <div class="flex">
                 <button class="nav-btn flex-1 py-3 text-center transition-all active:bg-gray-100 dark:active:bg-gray-700 text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20" data-tab="upload-tab">
                     <i class="fas fa-upload text-lg mb-1"></i>
@@ -398,6 +414,39 @@
                 <button id="confirm-delete-btn" class="flex-1 bg-red-500 hover:bg-red-600 text-white py-3 rounded-lg font-medium transition-all">
                     <i class="fas fa-trash mr-1"></i> Delete
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Download Loading Modal -->
+    <div id="download-loading-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+        <div class="bg-white dark:bg-gray-800 rounded-xl p-6 mx-4 w-full max-w-md transition-colors duration-300">
+            <div class="text-center">
+                <div class="mb-4">
+                    <i class="fas fa-download text-4xl text-blue-500 mb-3 pulse-ani"></i>
+                </div>
+                <h3 class="text-xl font-semibold text-gray-800 dark:text-gray-200 mb-4">Preparing Your Download</h3>
+                
+                <div class="mb-6">
+                    <div class="flex justify-center mb-4">
+                        <div class="w-12 h-12 border-4 border-blue-200 border-t-blue-500 rounded-full animate-spin"></div>
+                    </div>
+                    <p class="text-gray-600 dark:text-gray-400 mb-2" id="download-status">Initializing download process</p>
+                    <p class="text-sm text-gray-500 dark:text-gray-500 loading-dots" id="download-details">Please wait while we prepare your files</p>
+                </div>
+
+                <div class="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 mb-4">
+                    <div class="flex items-center text-sm text-blue-700 dark:text-blue-300">
+                        <i class="fas fa-info-circle mr-2"></i>
+                        <span>قودتيها القواد تصاورك غنديهم ليك</span>
+                    </div>
+                </div>
+
+                <div class="flex space-x-3">
+                    <button id="cancel-download-btn" class="flex-1 bg-gray-300 dark:bg-gray-700 text-gray-700 dark:text-gray-300 py-3 rounded-lg font-medium transition-all hover:bg-gray-400 dark:hover:bg-gray-600">
+                        يدك فالزب
+                    </button>
+                </div>
             </div>
         </div>
     </div>

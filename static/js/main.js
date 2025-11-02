@@ -49,6 +49,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const currentPacketNameMobile = document.getElementById('current-packet-name-mobile');
     const changePacketBtnMobile = document.getElementById('change-packet-btn-mobile');
     
+    // Download loading modal elements
+    const downloadLoadingModal = document.getElementById('download-loading-modal');
+    const downloadStatus = document.getElementById('download-status');
+    const downloadDetails = document.getElementById('download-details');
+    const cancelDownloadBtn = document.getElementById('cancel-download-btn');
+    
     // Theme toggle
     const themeToggle = document.getElementById('theme-toggle');
     const themeIcon = document.getElementById('theme-icon');
@@ -82,6 +88,24 @@ document.addEventListener('DOMContentLoaded', function() {
     let currentPacket = null;
     let activePackets = {};
     let pendingDeleteAction = null;
+    let currentDownloadAbortController = null;
+    let downloadProgressInterval = null;
+    let downloadStatusMessages = [
+        "Initializing download process...",
+        "Collecting files from storage...",
+        "Compressing files into package...",
+        "Optimizing file structure...",
+        "Finalizing download preparation...",
+        "Almost ready! Preparing final touches..."
+    ];
+    let downloadDetailMessages = [
+        "Please wait while we prepare your files",
+        "Organizing your files for download",
+        "Creating the perfect package for you",
+        "This might take a moment for large files",
+        "We're almost there, just a bit longer",
+        "Finalizing your download package"
+    ];
     
     // Initialize app
     initApp();
@@ -140,6 +164,9 @@ document.addEventListener('DOMContentLoaded', function() {
         // Delete modal events
         cancelDeleteBtn.addEventListener('click', () => deleteModal.classList.add('hidden'));
         confirmDeleteBtn.addEventListener('click', executeDeleteAction);
+        
+        // Download loading modal events
+        cancelDownloadBtn.addEventListener('click', cancelCurrentDownload);
         
         // Alert events
         closeAlertBtn.addEventListener('click', hideAlert);
@@ -462,7 +489,7 @@ document.addEventListener('DOMContentLoaded', function() {
             showAlert(`Failed to upload "${file.name}"`, 'error');
             
             // Continue with next file even if one fails
-                uploadFilesSequentially(index + 1);
+            uploadFilesSequentially(index + 1);
         });
         
         xhr.open('POST', '/upload');
@@ -714,12 +741,21 @@ document.addEventListener('DOMContentLoaded', function() {
                         <div class="text-sm text-gray-500 dark:text-gray-400">${fileSize} • ${uploadDate}</div>
                     </div>
                 </div>
-                <a href="/download/shared/${file.id}" class="bg-blue-500 hover:bg-blue-600 text-white p-2 rounded-lg transition-all shadow-md hover:shadow-lg ml-2">
+                <button class="download-file-btn bg-blue-500 hover:bg-blue-600 text-white p-2 rounded-lg transition-all shadow-md hover:shadow-lg ml-2" data-file-id="${file.id}" data-file-type="shared">
                     <i class="fas fa-download"></i>
-                </a>
+                </button>
             `;
             
             sharedFilesContainer.appendChild(fileElement);
+        });
+        
+        // Add event listeners to download buttons
+        document.querySelectorAll('.download-file-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const fileId = e.target.closest('button').getAttribute('data-file-id');
+                const fileType = e.target.closest('button').getAttribute('data-file-type');
+                downloadFile(fileType, fileId);
+            });
         });
     }
     
@@ -751,12 +787,21 @@ document.addEventListener('DOMContentLoaded', function() {
                         <div class="text-xs text-gray-500 dark:text-gray-400">${fileSize} • ${uploadDate}</div>
                     </div>
                 </div>
-                <a href="/download/shared/${file.id}" class="bg-blue-500 text-white p-2 rounded-lg transition-all active:scale-95 ml-2">
+                <button class="download-file-btn-mobile bg-blue-500 text-white p-2 rounded-lg transition-all active:scale-95 ml-2" data-file-id="${file.id}" data-file-type="shared">
                     <i class="fas fa-download"></i>
-                </a>
+                </button>
             `;
             
             sharedFilesContainerMobile.appendChild(fileElement);
+        });
+        
+        // Add event listeners to download buttons
+        document.querySelectorAll('.download-file-btn-mobile').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const fileId = e.target.closest('button').getAttribute('data-file-id');
+                const fileType = e.target.closest('button').getAttribute('data-file-type');
+                downloadFile(fileType, fileId);
+            });
         });
     }
     
@@ -804,9 +849,9 @@ document.addEventListener('DOMContentLoaded', function() {
                         <p class="text-xs text-gray-500 dark:text-gray-500 mt-1">Created: ${createdDate}</p>
                     </div>
                     <div class="flex space-x-2">
-                        <a href="/download_packet/${packetName}" class="bg-green-500 hover:bg-green-600 text-white p-2 rounded-lg transition-all shadow-md hover:shadow-lg" title="Download Packet">
+                        <button class="download-packet-btn bg-green-500 hover:bg-green-600 text-white p-2 rounded-lg transition-all shadow-md hover:shadow-lg" data-packet="${packetName}" title="Download Packet">
                             <i class="fas fa-download"></i>
-                        </a>
+                        </button>
                         <button class="clear-packet-btn bg-red-500 hover:bg-red-600 text-white p-2 rounded-lg transition-all shadow-md hover:shadow-lg" data-packet="${packetName}" title="Delete Packet">
                             <i class="fas fa-trash"></i>
                         </button>
@@ -815,6 +860,14 @@ document.addEventListener('DOMContentLoaded', function() {
             `;
             
             packetsContainer.appendChild(packetElement);
+        });
+        
+        // Add event listeners to download buttons
+        document.querySelectorAll('.download-packet-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const packetName = e.target.closest('button').getAttribute('data-packet');
+                downloadPacket(packetName);
+            });
         });
         
         // Add event listeners to clear buttons
@@ -859,9 +912,9 @@ document.addEventListener('DOMContentLoaded', function() {
                         <p class="text-xs text-gray-500 dark:text-gray-500">Created: ${createdDate}</p>
                     </div>
                     <div class="flex space-x-2">
-                        <a href="/download_packet/${packetName}" class="bg-green-500 text-white p-2 rounded-lg transition-all active:scale-95">
+                        <button class="download-packet-btn-mobile bg-green-500 text-white p-2 rounded-lg transition-all active:scale-95" data-packet="${packetName}">
                             <i class="fas fa-download"></i>
-                        </a>
+                        </button>
                         <button class="clear-packet-btn-mobile bg-red-500 text-white p-2 rounded-lg transition-all active:scale-95" data-packet="${packetName}">
                             <i class="fas fa-trash"></i>
                         </button>
@@ -870,6 +923,14 @@ document.addEventListener('DOMContentLoaded', function() {
             `;
             
             packetsContainerMobile.appendChild(packetElement);
+        });
+        
+        // Add event listeners to download buttons
+        document.querySelectorAll('.download-packet-btn-mobile').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const packetName = e.target.closest('button').getAttribute('data-packet');
+                downloadPacket(packetName);
+            });
         });
         
         // Add event listeners to clear buttons
@@ -883,6 +944,98 @@ document.addEventListener('DOMContentLoaded', function() {
                 );
             });
         });
+    }
+    
+    function downloadFile(fileType, fileId) {
+        // For single files, we can use direct download without loading screen
+        // as they are usually small and quick to download
+        window.open(`/download/${fileType}/${fileId}`, '_blank');
+    }
+    
+    function downloadPacket(packetName) {
+        // Show loading modal for packet downloads
+        showDownloadLoading(packetName);
+        
+        // Create abort controller for the download
+        currentDownloadAbortController = new AbortController();
+        
+        // Start the download process
+        startPacketDownload(packetName);
+    }
+    
+    function showDownloadLoading(packetName) {
+        // Reset messages
+        downloadStatus.textContent = downloadStatusMessages[0];
+        downloadDetails.textContent = downloadDetailMessages[0];
+        
+        // Show the modal
+        downloadLoadingModal.classList.remove('hidden');
+        
+        // Start cycling through messages
+        let statusIndex = 0;
+        let detailsIndex = 0;
+        
+        downloadProgressInterval = setInterval(() => {
+            statusIndex = (statusIndex + 1) % downloadStatusMessages.length;
+            detailsIndex = (detailsIndex + 1) % downloadDetailMessages.length;
+            
+            downloadStatus.textContent = downloadStatusMessages[statusIndex];
+            downloadDetails.textContent = downloadDetailMessages[detailsIndex];
+        }, 3000);
+    }
+    
+    function startPacketDownload(packetName) {
+        fetch(`/download_packet/${packetName}`, {
+            signal: currentDownloadAbortController.signal
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.blob();
+        })
+        .then(blob => {
+            // Download complete
+            hideDownloadLoading();
+            
+            // Create download link
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = `${packetName}.zip`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+            
+            showAlert(`Packet "${packetName}" downloaded successfully`, 'success');
+        })
+        .catch(error => {
+            if (error.name === 'AbortError') {
+                showAlert('Download cancelled', 'warning');
+            } else {
+                console.error('Download error:', error);
+                showAlert(`Failed to download packet: ${error.message}`, 'error');
+            }
+            hideDownloadLoading();
+        });
+    }
+    
+    function hideDownloadLoading() {
+        downloadLoadingModal.classList.add('hidden');
+        if (downloadProgressInterval) {
+            clearInterval(downloadProgressInterval);
+            downloadProgressInterval = null;
+        }
+        currentDownloadAbortController = null;
+    }
+    
+    function cancelCurrentDownload() {
+        if (currentDownloadAbortController) {
+            currentDownloadAbortController.abort();
+        }
+        hideDownloadLoading();
     }
     
     function showDeleteConfirmation(title, message, action) {
@@ -1027,4 +1180,4 @@ document.addEventListener('DOMContentLoaded', function() {
         
         return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
     }
-});
+}); 
